@@ -53,7 +53,7 @@ for row in $ARCHS; do
 	[ -x "${prefix}gcc" ] || { echo "${prefix}gcc not found" >&2; exit 1; }
 	echo "== $arch"
 	make clean >/dev/null
-	make -j$(nproc) CROSS="$prefix" VERSION="$VERSION" >/dev/null
+	make -j$(nproc) CROSS="$prefix" VERSION="$VERSION" LDFLAGS="-static" >/dev/null
 	"${prefix}strip" build/sniq
 	if [ "$do_upx" = 1 ]; then
 		upx -q build/sniq >/dev/null
@@ -62,6 +62,7 @@ for row in $ARCHS; do
 	cp build/sniq "$OUT/binaries/$target/sniq"
 	# индивидуальный архив: бинарь, конфиг, оба init-скрипта, лицензии
 	dir="$OUT/pkg/$NAME"
+	rm -rf "$dir"
 	mkdir -p "$dir"
 	cp build/sniq "$dir/sniq"
 	cp pack/sniq.json "$dir/sniq.json"
@@ -75,6 +76,7 @@ done
 
 # общий архив: все архитектуры и общие файлы
 dir="$OUT/pkg/$NAME"
+rm -rf "$dir"
 for row in $ARCHS; do
 	target=$(echo "$row" | cut -d'|' -f2)
 	mkdir -p "$dir/binaries/$target"

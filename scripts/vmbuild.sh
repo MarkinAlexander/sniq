@@ -14,16 +14,16 @@ REMOTE='~/sniq/build-head'
 
 case $CMD in
 test)
-	git archive HEAD | ssh "$HOST" "rm -rf $REMOTE && mkdir -p $REMOTE && tar --warning=no-timestamp -x -C $REMOTE"
+	git archive HEAD | ssh "$HOST" "rm -rf $REMOTE && mkdir -p $REMOTE && tar --warning=no-timestamp -x -C $REMOTE && find $REMOTE -exec touch {} +"
 	ssh "$HOST" "cd $REMOTE && make -j\$(nproc) && make test && make sanitize"
 	;;
 e2e)
-	git archive HEAD | ssh "$HOST" "rm -rf $REMOTE && mkdir -p $REMOTE && tar --warning=no-timestamp -x -C $REMOTE"
+	git archive HEAD | ssh "$HOST" "rm -rf $REMOTE && mkdir -p $REMOTE && tar --warning=no-timestamp -x -C $REMOTE && find $REMOTE -exec touch {} +"
 	ssh "$HOST" "cd $REMOTE && make -j\$(nproc) && make tools && make test && make sanitize"
 	echo "e2e требует root на машине: ssh $HOST, затем sudo sh $REMOTE/tests/e2e.sh"
 	;;
 release)
-	git archive HEAD | ssh "$HOST" "rm -rf $REMOTE && mkdir -p $REMOTE && tar --warning=no-timestamp -x -C $REMOTE"
+	git archive HEAD | ssh "$HOST" "rm -rf $REMOTE && mkdir -p $REMOTE && tar --warning=no-timestamp -x -C $REMOTE && find $REMOTE -exec touch {} +"
 	ssh "$HOST" "cd $REMOTE && scripts/release.sh"
 	;;
 fetch)
