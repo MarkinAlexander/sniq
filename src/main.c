@@ -9,6 +9,7 @@
 
 #include <arpa/inet.h>
 #include <ctype.h>
+#include <limits.h>
 #include <fcntl.h>
 #include <linux/if_packet.h>
 #include <signal.h>
@@ -52,7 +53,7 @@ static void usage(FILE *out)
 	fprintf(out, "       sniq [options] stats | config | clear | version | help\n\n");
 	fprintf(out, "options:\n");
 	fprintf(out, "  -c FILE            config file, default /opt/etc/sniq/sniq.json or /etc/sniq/sniq.json\n");
-	fprintf(out, "  -i IF[,IF]         LAN bridges to capture, default autodetect\n");
+	fprintf(out, "  -i IF[,IF]         LAN bridges to capture, default autodetect, none disables\n");
 	fprintf(out, "  --tls LIST         TCP ports with TLS, default 443\n");
 	fprintf(out, "  --quic LIST        UDP ports with QUIC, default 443\n");
 	fprintf(out, "  --http LIST        TCP ports with plain HTTP, default 80\n");
@@ -147,6 +148,12 @@ static bool apply_opts(config *c, const opts *o, char *err, size_t errcap)
 		for (int i = 0; i < n; i++)
 			c->interfaces[i] = names[i];
 		c->n_interfaces = n;
+		c->lan_off = false;
+		for (int i = 0; i < n; i++)
+			if (!strcmp(names[i], "none"))
+				c->lan_off = true;
+		if (c->lan_off)
+			config_release(c);
 	}
 	return true;
 }
@@ -544,6 +551,7 @@ static int run_daemon(const opts *o, config *c)
 				last_sync = 0;
 			}
 		uint64_t now = now_ms();
+		engine_defer(&e, now);
 		if (now - last_tick >= TICK_PERIOD_MS) {
 			last_tick = now;
 			engine_tick(&e, now);
@@ -560,6 +568,7 @@ static int run_daemon(const opts *o, config *c)
 		else
 			log_warn("%s", err);
 	}
+	engine_defer(&e, UINT64_MAX);
 	api_stop(a);
 	capture_close_all(&cap);
 	engine_close(&e);

@@ -204,6 +204,12 @@ bool config_apply_json(config *c, const jval *root, char *err, size_t errcap)
 		for (int i = 0; i < n; i++)
 			c->interfaces[i] = names[i];
 		c->n_interfaces = n;
+		c->lan_off = false;
+		for (int i = 0; i < n; i++)
+			if (!strcmp(names[i], "none"))
+				c->lan_off = true;
+		if (c->lan_off)
+			config_release(c);
 	}
 	if ((v = json_obj_get(root, "own_traffic")))
 		c->own_traffic = json_bool(v, c->own_traffic);
@@ -338,6 +344,8 @@ void config_json(const config *c, jout *o)
 	jo_lit(o, "{\"listen\":");
 	jo_str(o, c->listen, strlen(c->listen));
 	jo_lit(o, ",\"interfaces\":[");
+	if (c->lan_off)
+		jo_lit(o, "\"none\"");
 	for (int i = 0; i < c->n_interfaces; i++) {
 		if (i)
 			jo_c(o, ',');

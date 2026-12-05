@@ -106,21 +106,28 @@ struct sock_fprog bpf_build(const bpf_spec *s)
 		emit(&g, BPF_ALU | BPF_AND | BPF_K, 0, 0, s->skip_mask);
 		jump(&g, BPF_JEQ, s->skip_value, L_REJECT, -1);
 	}
-	// тег VLAN в буфере остаётся без TPID: TCI, внутренний ethertype, IP
+	// тег VLAN в буфере остаётся без TPID (TCI, ethertype, IP) на старых ядрах,
+	// новые снимают его сами, но ethertype при этом приходит битый: верим версии в заголовке
+	emit(&g, BPF_LDX | BPF_IMM | BPF_W, 0, 0, 0);
+	emit(&g, BPF_STX, 0, 0, M_SHIFT);
+	emit(&g, BPF_LD | BPF_B | BPF_IND, 0, 0, 0);
+	emit(&g, BPF_ALU | BPF_RSH | BPF_K, 0, 0, 4);
+	jump(&g, BPF_JEQ, 4, L_L3, -1);
+	jump(&g, BPF_JEQ, 6, L_L3, -1);
 	emit(&g, BPF_LD | BPF_W | BPF_ABS, 0, 0, (uint32_t)(SKF_AD_OFF + SKF_AD_PROTOCOL));
 	jump(&g, BPF_JEQ, 0x8100, L_TAG, -1);
 	jump(&g, BPF_JEQ, 0x88a8, L_TAG, -1);
-	emit(&g, BPF_LDX | BPF_IMM | BPF_W, 0, 0, 0);
-	emit(&g, BPF_STX, 0, 0, M_SHIFT);
-	jump(&g, BPF_JA, 0, L_L3, -1);
+	ret(&g, 0);
 	label(&g, L_TAG);
 	emit(&g, BPF_LDX | BPF_IMM | BPF_W, 0, 0, 4);
 	emit(&g, BPF_STX, 0, 0, M_SHIFT);
-	label(&g, L_L3);
 	emit(&g, BPF_LD | BPF_B | BPF_IND, 0, 0, 0);
 	emit(&g, BPF_ALU | BPF_RSH | BPF_K, 0, 0, 4);
+	jump(&g, BPF_JEQ, 4, L_L3, -1);
+	jump(&g, BPF_JEQ, 6, L_L3, -1);
+	ret(&g, 0);
+	label(&g, L_L3);
 	jump(&g, BPF_JEQ, 6, L_IP6, -1);
-	jump(&g, BPF_JEQ, 4, -1, L_REJECT);
 	emit(&g, BPF_LD | BPF_H | BPF_IND, 0, 0, 6);
 	emit(&g, BPF_ALU | BPF_AND | BPF_K, 0, 0, 0x1fff);
 	jump(&g, BPF_JEQ, 0, -1, L_REJECT);

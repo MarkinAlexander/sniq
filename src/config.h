@@ -23,6 +23,7 @@ typedef struct {
 	char listen[64];
 	char *interfaces[INTERFACES_MAX];
 	int n_interfaces;
+	bool lan_off;
 	bool own_traffic;
 	uint32_t skip_mark, skip_mask;
 	portset tls, quic, http;

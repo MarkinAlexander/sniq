@@ -77,6 +77,12 @@ int main(void)
 	apply(&b, "{\"interfaces\":\"br0\"}", false);
 	apply(&b, "{\"interfaces\":[\"\"]}", false);
 	apply(&b, "{\"interfaces\":[1]}", false);
+	apply(&b, "{\"interfaces\":[\"br0\",\"none\"]}", true);
+	CHECK(b.lan_off && b.n_interfaces == 0);
+	apply(&b, "{\"interfaces\":[\"br0\"]}", true);
+	CHECK(!b.lan_off && b.n_interfaces == 1);
+	apply(&b, "{\"interfaces\":null}", true);
+	CHECK(!b.lan_off && b.n_interfaces == 0);
 	apply(&b, "{\"skip_mark\":\"zz\"}", false);
 	apply(&b, "{\"skip_mark\":true}", false);
 	apply(&b, "{\"ports\":{\"tls\":[0]}}", false);

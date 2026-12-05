@@ -127,6 +127,7 @@ int main(void)
 	f.payload_len = quic.len;
 	pk_packet(&pkt, &f);
 	engine_input(&e, pkt.b, pkt.len, ETH_P_IPV6, PACKET_OUTGOING);
+	engine_defer(&e, now_ms() + 60000);
 	put("sub.www.example.com", "192.0.2.11", PROTO_HTTP, ORIGIN_LAN);
 	put("plain.example.org", "192.0.2.12", PROTO_HTTP, ORIGIN_LAN);
 	api *a = api_start(&e, &c, "br-lan,own", err, sizeof err);

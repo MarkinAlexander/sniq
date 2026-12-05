@@ -74,6 +74,12 @@ static void tcp_ctl(uint16_t sport, uint8_t flags, uint32_t seq, const char *dst
 	feed(&f, PACKET_HOST, ETH_P_IP);
 }
 
+// отложенные исходящие разбираются вне очереди
+static void flush_out(void)
+{
+	engine_defer(&e, now_ms() + 60000);
+}
+
 static void fuzz_tls(size_t cut, int flip)
 {
 	SAY("fuzz_tls cut %zu flip %d", cut, flip);
@@ -151,6 +157,7 @@ int main(void)
 	CHECK(found("cut.example.net", &proto, &origin, &hits, NULL) == 1 && proto == PROTO_HTTP);
 	pk_client_hello(&hello, "router.example.com", 0);
 	tcp_send(hello.b, hello.len, 7000, "192.0.2.10", 443, 44000, PACKET_OUTGOING);
+	flush_out();
 	CHECK(found("router.example.com", &proto, &origin, &hits, NULL) == 1 && origin == ORIGIN_ROUTER);
 	tcp_send(hello.b, hello.len, 7100, "192.0.2.10", 443, 44001, PACKET_HOST);
 	CHECK(found("router.example.com", &proto, &origin, &hits, NULL) == 1 && origin == ORIGIN_BOTH);
@@ -169,6 +176,7 @@ int main(void)
 	CHECK(found("quic.example.net", &proto, &origin, &hits, NULL) == 1 && hits == 1 && origin == ORIGIN_LAN);
 	pk_quic_initial(&quic, cid_b, sizeof cid_b, "ownquic.example.net", 3, 1200);
 	udp_send(quic.b, quic.len, 50002, PACKET_OUTGOING);
+	flush_out();
 	CHECK(found("ownquic.example.net", &proto, &origin, &hits, NULL) == 1 && proto == PROTO_QUIC && origin == ORIGIN_ROUTER);
 	pktbuf a, b, both;
 	pk_quic_initial(&a, cid_new, cid_make(0x10, 8), "first.example.net", 0, 1200);
@@ -213,6 +221,14 @@ int main(void)
 	CHECK(found("vlan.example.com", &proto, &origin, &hits, addr) == 1 && !strcmp(addr, "192.0.2.15"));
 	engine_input(&e, pkt.b, pkt.len, ETH_P_IP, PACKET_HOST);
 	CHECK(found("vlan.example.com", NULL, NULL, &hits, NULL) == 1 && hits == 1);
+	// новые ядра снимают тег сами, ethertype приходит битый
+	pk_client_hello(&hello, "vlan-new.example.com", 0);
+	fv.sport = 45501;
+	fv.payload = hello.b;
+	fv.payload_len = hello.len;
+	pk_packet(&pkt, &fv);
+	engine_input(&e, pkt.b, pkt.len, 0x0229, PACKET_HOST);
+	CHECK(found("vlan-new.example.com", NULL, NULL, NULL, NULL) == 1);
 	pk_client_hello(&hello, "otherport.example.com", 0);
 	tcp_send(hello.b, hello.len, 1000, "192.0.2.10", 8443, 47000, PACKET_HOST);
 	tcp_send(hello.b, hello.len, 1000, "192.0.2.10", 80, 47001, PACKET_HOST);
@@ -225,6 +241,7 @@ int main(void)
 	c.capture_local_dst = true;
 	engine_config(&e, &c);
 	tcp_send(hello.b, hello.len, 1000, "127.0.0.1", 443, 48001, PACKET_OUTGOING);
+	flush_out();
 	CHECK(found("self.example.com", NULL, NULL, NULL, NULL) == 1);
 	char long_name[300];
 	memset(long_name, 'a', sizeof long_name - 1);

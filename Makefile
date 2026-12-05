@@ -51,7 +51,7 @@ $(BUILD)/test_%: tests/test_%.c $(LIBOBJS)
 $(BUILD)/tools/%: tests/tools/%.c $(LIBOBJS)
 	@mkdir -p $(dir $@)
 	$(Q)echo "LD $@"
-	$(Q)$(CC) $(CFLAGS_ALL) $(LDFLAGS_ALL) -o $@ $< $(LIBOBJS) $(LDLIBS)
+	$(Q)$(CC) $(CFLAGS_ALL) $(TESTDEFS) $(LDFLAGS_ALL) -o $@ $< $(LIBOBJS) $(LDLIBS)
 
 test:
 	@$(MAKE) --no-print-directory BUILD=build/test CFLAGS="-O1 -g" WERROR=-Werror testbins runtests
@@ -64,7 +64,7 @@ runtests:
 
 testbins: $(TESTS)
 
-tools: $(wildcard tests/tools/*.c:tests/tools/%.c=$(BUILD)/tools/%)
+tools: $(patsubst tests/tools/%.c,$(BUILD)/tools/%,$(wildcard tests/tools/*.c))
 
 clean:
 	rm -rf build

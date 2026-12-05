@@ -138,9 +138,21 @@ int main(void)
 	pkt.len += 4;
 	protocol = 0x88a8;
 	CHECK(run(lan, &pkt, PACKET_HOST, 0) == 0);
+	// под тегом не IP
+	tcp(4, 443, hello.len, 0);
+	tag(ETH_P_IP);
+	pkt.b[4] = 0x30;
+	CHECK(run(lan, &pkt, PACKET_HOST, 0) == 0);
 	protocol = ETH_P_IP;
 	tcp(4, 443, hello.len, 4);
 	CHECK(run(lan, &pkt, PACKET_HOST, 0));
+	// новые ядра снимают тег сами, ethertype приходит битый
+	tcp(4, 443, hello.len, 0);
+	protocol = 0x0229;
+	CHECK(run(lan, &pkt, PACKET_HOST, 0));
+	protocol = 0x8100;
+	CHECK(run(lan, &pkt, PACKET_HOST, 0));
+	protocol = ETH_P_IP;
 	tcp(6, 443, hello.len, 0);
 	CHECK(run(lan, &pkt, PACKET_HOST, 0));
 	tcp(6, 80, 0, 0);

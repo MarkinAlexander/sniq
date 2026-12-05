@@ -42,7 +42,8 @@ bool engine_init(engine *e, const config *c, char *err, size_t errcap)
 		return false;
 	}
 	e->seen = calloc(SEEN_SLOTS, sizeof *e->seen);
-	if (!e->seen) {
+	e->defer = malloc((size_t)DEFER_MAX * DEFER_BUF);
+	if (!e->seen || !e->defer) {
 		snprintf(err, errcap, "out of memory");
 		engine_close(e);
 		return false;
@@ -54,6 +55,7 @@ bool engine_init(engine *e, const config *c, char *err, size_t errcap)
 void engine_close(engine *e)
 {
 	free(e->seen);
+	free(e->defer);
 	free(e->scratch);
 	free(e->qclean);
 	free(e->qdefrag);
@@ -365,20 +367,59 @@ void engine_input(engine *e, const uint8_t *buf, size_t len, uint16_t protocol, 
 	if (tag) {
 		seen_slot *s = &e->seen[tag & (SEEN_SLOTS - 1)];
 		if (origin == ORIGIN_ROUTER) {
-			// транзит клиента читается второй раз на исходящем интерфейсе
+			// транзит клиента читается второй раз на исходящем интерфейсе, но
+			// порядок доставки в сокеты не гарантирован: с неизвестным тегом пакет
+			// держится в отложенной очереди, пока LAN не подтвердит или не истечёт срок
 			if (s->tag == tag && (uint32_t)now - s->ms < SEEN_TTL_MS) {
 				e->dups++;
 				return;
 			}
+			for (int i = 0; i < DEFER_MAX; i++)
+				if (!e->defer_len[i]) {
+					e->defer_tag[i] = tag;
+					e->defer_ms[i] = now;
+					e->defer_proto[i] = protocol;
+					memcpy(e->defer + (size_t)i * DEFER_BUF, buf, len < DEFER_BUF ? len : DEFER_BUF);
+					e->defer_len[i] = (uint16_t)(len < DEFER_BUF ? len : DEFER_BUF);
+					return;
+				}
 		} else {
 			s->tag = tag;
 			s->ms = (uint32_t)now;
 		}
 	}
-	if (p.proto == 6)
-		tcp_input(e, &p, origin, now);
+	engine_pkt(e, &p, origin, now);
+}
+
+void engine_pkt(engine *e, const packet *p, int origin, uint64_t now)
+{
+	if (p->proto == 6)
+		tcp_input(e, p, origin, now);
 	else
-		quic_input(e, &p, origin, now);
+		quic_input(e, p, origin, now);
+}
+
+// созревшие пакеты очереди: транзит отбрасывается, остальное разбирается как своё
+void engine_defer(engine *e, uint64_t now)
+{
+	for (int i = 0; i < DEFER_MAX; i++) {
+		if (!e->defer_len[i] || now - e->defer_ms[i] < DEFER_MS)
+			continue;
+		size_t len = e->defer_len[i];
+		uint16_t protocol = e->defer_proto[i];
+		const uint8_t *buf = e->defer + (size_t)i * DEFER_BUF;
+		seen_slot *s = &e->seen[e->defer_tag[i] & (SEEN_SLOTS - 1)];
+		if (s->tag == e->defer_tag[i] && (uint32_t)now - s->ms < SEEN_TTL_MS)
+			e->dups++;
+		else {
+			packet p;
+			if (packet_parse(&p, buf, len, protocol))
+				engine_pkt(e, &p, ORIGIN_ROUTER, now);
+			else
+				e->parse_fail++;
+		}
+		e->defer_len[i] = 0;
+	}
 }
 
 void engine_tick(engine *e, uint64_t now)

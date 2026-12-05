@@ -200,7 +200,7 @@ void capture_sync(capture *c, const config *cfg, cap_changes *ch)
 	int nwant = cfg->n_interfaces;
 	for (int i = 0; i < nwant; i++)
 		want[i] = cfg->interfaces[i];
-	if (!nwant) {
+	if (!nwant && !cfg->lan_off) {
 		nwant = capture_detect_bridges(names, INTERFACES_MAX);
 		for (int i = 0; i < nwant; i++)
 			want[i] = names[i];

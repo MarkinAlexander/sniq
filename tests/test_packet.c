@@ -65,7 +65,7 @@ int main(void)
 	CHECK(packet_parse(&p, pkt.b, pkt.len, ETH_P_IP) && p.proto == 17);
 	same(&p, &quic);
 	CHECK(!packet_parse(&p, pkt.b, 27, ETH_P_IP));
-	CHECK(!packet_parse(&p, pkt.b, 20 + quic.len, ETH_P_IPV6));
+	CHECK(!packet_parse(&p, pkt.b, 19 + quic.len, ETH_P_IP));
 	// протокола вне TCP и UDP в построителе нет, правим заголовок
 	pkt.b[9] = 1;
 	CHECK(!packet_parse(&p, pkt.b, pkt.len, ETH_P_IP));
@@ -74,7 +74,7 @@ int main(void)
 	f.payload = hello.b;
 	f.payload_len = hello.len;
 	pk_packet(&pkt, &f);
-	// тег VLAN в буфере без TPID: TCI, внутренний ethertype, IP
+	// старые ядра оставляют тег без TPID: TCI, внутренний ethertype, IP
 	vlan[0] = 0;
 	vlan[1] = 100;
 	vlan[2] = 0x08;
@@ -83,9 +83,14 @@ int main(void)
 	CHECK(!packet_parse(&p, vlan, 3, 0x8100));
 	CHECK(packet_parse(&p, vlan, pkt.len + 4, 0x8100) && p.family == 4 && p.dport == 443);
 	same(&p, &hello);
+	// ethertype под тегом не сверяется, версию говорит сам заголовок
 	vlan[2] = 0x86;
 	vlan[3] = 0xdd;
+	CHECK(packet_parse(&p, vlan, pkt.len + 4, 0x8100) && p.family == 4);
+	vlan[4] = 0x30;
 	CHECK(packet_parse(&p, vlan, pkt.len + 4, 0x8100) == false);
+	memcpy(vlan + 4, pkt.b, pkt.len);
+	CHECK(packet_parse(&p, vlan, pkt.len + 4, ETH_P_IP) == false);
 	// QinQ: снаружи 802.1ad, внутри 802.1Q
 	memmove(vlan + 8, vlan + 4, pkt.len);
 	vlan[2] = 0x81;
@@ -96,9 +101,10 @@ int main(void)
 	vlan[7] = 0x00;
 	CHECK(packet_parse(&p, vlan, pkt.len + 8, 0x88a8) && p.family == 4 && p.dport == 443);
 	same(&p, &hello);
-	vlan[6] = 0x08;
-	vlan[7] = 0x06;
-	CHECK(packet_parse(&p, vlan, pkt.len + 8, 0x88a8) == false);
+	// новые ядра снимают тег сами, ethertype приходит битый
+	CHECK(packet_parse(&p, pkt.b, pkt.len, 0x0229) && p.family == 4 && p.dport == 443);
+	CHECK(packet_parse(&p, pkt.b, pkt.len, 0x8100) && p.family == 4);
+	CHECK(!packet_parse(&p, pkt.b, 20, 0x0028));
 	f.proto = 17;
 	f.payload = quic.b;
 	f.payload_len = quic.len;

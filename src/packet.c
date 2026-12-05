@@ -4,8 +4,6 @@
 
 #include <string.h>
 
-#define ETH_P_IP 0x0800
-#define ETH_P_IPV6 0x86dd
 #define ETH_P_VLAN 0x8100
 #define ETH_P_VLAN_AD 0x88a8
 
@@ -99,15 +97,15 @@ static bool parse_ipv6(packet *p, const uint8_t *d, size_t len)
 bool packet_parse(packet *p, const uint8_t *buf, size_t len, uint16_t protocol)
 {
 	memset(p, 0, sizeof *p);
-	// тег VLAN в буфере без TPID: TCI, внутренний ethertype, IP
-	if ((protocol == ETH_P_VLAN || protocol == ETH_P_VLAN_AD) && len > 4)
-		return packet_parse(p, buf + 4, len - 4, ld16(buf + 2));
 	if (!len)
 		return false;
-	// ethertype от ядра и версия в заголовке обязаны совпадать
-	if ((buf[0] >> 4) == 4 && protocol == ETH_P_IP)
+	// тег VLAN в буфере без TPID (TCI, ethertype, IP) остаётся на старых ядрах,
+	// новые снимают его сами, но ethertype при этом приходит битый: верим версии в заголовке
+	if ((buf[0] >> 4) != 4 && (buf[0] >> 4) != 6 && len > 4 && (protocol == ETH_P_VLAN || protocol == ETH_P_VLAN_AD))
+		return packet_parse(p, buf + 4, len - 4, ld16(buf + 2));
+	if ((buf[0] >> 4) == 4)
 		return parse_ipv4(p, buf, len);
-	if ((buf[0] >> 4) == 6 && protocol == ETH_P_IPV6)
+	if ((buf[0] >> 4) == 6)
 		return parse_ipv6(p, buf, len);
 	return false;
 }
