@@ -49,16 +49,17 @@ reverse_has() { client reverse "$1" | grep -q "$2"; }
 sub_has() { client ips "$1" --sub | grep -qx "$2"; }
 conf_has() { client config | grep -q "$1"; }
 # таблица наполняется асинхронно: положительное ждём, отрицательное выдерживаем паузу
+# busybox sleep дробных не знает: сперва быстрые попытки, затем по секунде
 wait_name() {
 	_i=0
-	while [ $_i -lt 60 ]; do
+	while [ $_i -lt 200 ]; do
 		[ -n "$(ips "$1")" ] && return 0
-		sleep 0.05
+		[ $_i -gt 30 ] && sleep 1
 		_i=$((_i + 1))
 	done
 	return 1
 }
-settle() { sleep 0.4; }
+settle() { sleep 1; }
 ips_is() {
 	_name=$1
 	shift
@@ -91,7 +92,7 @@ start_daemon() {
 	while [ $_i -lt 50 ]; do
 		client stats >/dev/null 2>&1 && return 0
 		_i=$((_i + 1))
-		sleep 0.1
+		sleep 1
 	done
 	bad "daemon did not start"
 	cat "$WORK/daemon.log"
@@ -190,10 +191,13 @@ test_own() {
 
 test_events() {
 	say "поток событий"
-	timeout 4 "$SNIQ" --listen "$LISTEN" events >"$WORK/events.ndjson" 2>/dev/null &
+	"$SNIQ" --listen "$LISTEN" events >"$WORK/events.ndjson" 2>/dev/null &
 	_ev=$!
-	sleep 0.5
+	sleep 1
 	own --name ev-tls.example.com --sport 43000 tls
+	# клиенту нужно время получить событие, файл пишется построчно
+	sleep 2
+	kill $_ev 2>/dev/null
 	wait $_ev 2>/dev/null
 	check "events start with hello" grep -q '"type":"hello"' "$WORK/events.ndjson"
 	check "events carry the new name" grep -q '"name":"ev-tls.example.com"' "$WORK/events.ndjson"
@@ -230,7 +234,7 @@ test_reload() {
 	while [ $_i -lt 40 ]; do
 		conf_has 8443 && break
 		_i=$((_i + 1))
-		sleep 0.1
+		sleep 1
 	done
 	check "config shows port 8443" conf_has 8443
 	any --dport 8443 --name reload-done.example.com --sport 44001 tls
