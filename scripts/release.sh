@@ -90,9 +90,8 @@ tar -C "$OUT/pkg" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$EPO
 	-czf "$OUT/$NAME.tar.gz" "$NAME"
 
 rm -rf "$OUT/pkg"
+make clean >/dev/null
 cd "$OUT"
 sha256sum "$NAME".tar.gz "$NAME"-linux-*.tar.gz > sha256sum.txt
-make clean >/dev/null
-cd ..
 echo "release $VERSION ready in $OUT:"
 ls -la "$OUT"
