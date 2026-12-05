@@ -1,0 +1,7 @@
+/build/
+/dist/
+/local/
+*.o
+*.d
+.idea/
+.zcode/
