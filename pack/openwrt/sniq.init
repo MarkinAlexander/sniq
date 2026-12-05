@@ -6,6 +6,7 @@ STOP=10
 NAME=sniq
 BIN=/usr/bin/sniq
 CONF=/etc/sniq/sniq.json
+USE_PROCD=1
 
 start_service() {
 	[ -x "$BIN" ] || return 1
