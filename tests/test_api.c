@@ -155,6 +155,9 @@ int main(void)
 	CHECK(items("/api/v1/ips?name=example.com&sub=1&format=cidr", "cidrs", "192.0.2.10/32", NULL, 0) == 2);
 	CHECK(items("/api/v1/ips?name=example.com&family=6", "ips", NULL, NULL, 0) == 0);
 	CHECK(items("/api/v1/ips?name=example.com&sub=1&proto=http", "ips", NULL, NULL, 0) == 1);
+	CHECK(items("/api/v1/ips?any=example.com", "ips", "192.0.2.10", NULL, 0) == 2);
+	CHECK(items("/api/v1/dump?any=.org", "entries", "plain.example.org", NULL, 0) == 1);
+	CHECK(items("/api/v1/query?any=example.net", "entries", "quic.example.net", NULL, 0) == 1);
 	CHECK(items("/api/v1/reverse?ip=192.0.2.10", "names", "www.example.com", NULL, 0) == 1);
 	CHECK(items("/api/v1/reverse?ip=192.0.2.99", "names", NULL, NULL, 0) == 0);
 	v = parse(get("GET", "/api/v1/reverse?ip=2001:db8::10", NULL, 200));

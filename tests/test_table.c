@@ -149,6 +149,18 @@ int main(void)
 	f.suffix = ".org";
 	CHECK(table_query(t, &s, "example.org", strlen("example.org"), &f) && s.n == 2);
 	table_snap_free(&s);
+	f.suffix = NULL;
+	// подстрока в любой части имени сама отбирает
+	f.any = "example.org";
+	CHECK(table_query(t, &s, "", strlen(""), &f) && s.n == 3);
+	table_snap_free(&s);
+	f.any = "EXAMPLE.ORG";
+	CHECK(table_query(t, &s, "", strlen(""), &f) && s.n == 0);
+	table_snap_free(&s);
+	f.any = "";
+	CHECK(table_query(t, &s, "", strlen(""), &f) && s.n == 0);
+	table_snap_free(&s);
+	f.any = NULL;
 	f.suffix = "";
 	table_stats(t, &names, &entries, &hits_all, &seq, &epoch, &mem);
 	CHECK(table_wait(t, seq, epoch, 50) == false);

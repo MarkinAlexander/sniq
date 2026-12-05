@@ -44,6 +44,7 @@ typedef struct {
 	int proto;
 	int family;
 	const char *suffix;
+	const char *any;
 } tfilter;
 
 table *table_create(const config *c, char *err, size_t errcap);

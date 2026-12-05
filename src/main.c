@@ -48,7 +48,7 @@ static void usage(FILE *out)
 	fprintf(out, "       sniq [options] query NAME [--sub]      addresses of the name\n");
 	fprintf(out, "       sniq [options] ips NAME [--sub] [--cidr]\n");
 	fprintf(out, "       sniq [options] reverse IP\n");
-	fprintf(out, "       sniq [options] dump [--since N --epoch N] [--proto tls,quic] [--family 4|6] [--name part]\n");
+	fprintf(out, "       sniq [options] dump [--since N --epoch N] [--proto tls,quic] [--family 4|6] [--name part] [--any text]\n");
 	fprintf(out, "       sniq [options] events [--name part]     stream of new observations\n");
 	fprintf(out, "       sniq [options] stats | config | clear | version | help\n\n");
 	fprintf(out, "options:\n");
@@ -325,7 +325,7 @@ static void qadd(char *q, size_t cap, const char *key, const char *val)
 
 static int run_client(const char *cmd, int argc, char **argv, const config *c)
 {
-	static const char *value_opts[] = { "since", "epoch", "proto", "family", "name" };
+	static const char *value_opts[] = { "since", "epoch", "proto", "family", "name", "any" };
 	char q[1024] = "", path[2048];
 	const char *arg = NULL;
 	for (int i = 0; i < argc; i++) {
@@ -338,11 +338,11 @@ static int run_client(const char *cmd, int argc, char **argv, const config *c)
 			qadd(q, sizeof q, "format", "cidr");
 			continue;
 		}
-		size_t k = 5;
+		size_t k = 6;
 		if (a[0] == '-' && a[1] == '-')
-			for (k = 0; k < 5 && strcmp(a + 2, value_opts[k]); k++)
+			for (k = 0; k < 6 && strcmp(a + 2, value_opts[k]); k++)
 				;
-		if (k < 5) {
+		if (k < 6) {
 			if (++i >= argc) {
 				fprintf(stderr, "sniq: %s needs a value\n", a);
 				return 2;
@@ -368,11 +368,12 @@ static int run_client(const char *cmd, int argc, char **argv, const config *c)
 		strcpy(path, "/api/v1/table/clear");
 	else {
 		if (!strcmp(cmd, "query") || !strcmp(cmd, "ips") || !strcmp(cmd, "reverse")) {
-			if (!arg) {
-				fprintf(stderr, "sniq %s: name or address is required\n", cmd);
+			if (!arg && !strstr(q, "any=")) {
+				fprintf(stderr, "sniq %s: name or --any is required\n", cmd);
 				return 2;
 			}
-			qadd(q, sizeof q, !strcmp(cmd, "reverse") ? "ip" : "name", arg);
+			if (arg)
+				qadd(q, sizeof q, !strcmp(cmd, "reverse") ? "ip" : "name", arg);
 		}
 		snprintf(path, sizeof path, "/api/v1/%s%s%s", cmd, *q ? "?" : "", q);
 	}

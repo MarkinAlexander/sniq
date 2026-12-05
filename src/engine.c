@@ -7,6 +7,7 @@
 #include "zapret2/quic_dissect.h"
 #include "zapret2/tls.h"
 
+#include <ctype.h>
 #include <linux/if_packet.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -95,6 +96,8 @@ static void observe(engine *e, const char *name, const ipaddr *addr, int proto, 
 static bool normalize_host(char *host)
 {
 	size_t n = strlen(host);
+	for (char *p = host; *p; p++)
+		*p = (char)tolower((unsigned char)*p);
 	// имя, не влезшее в буфер, обрезано
 	if (n >= HOST_MAX_LEN)
 		return false;

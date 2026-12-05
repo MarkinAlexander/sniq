@@ -2,6 +2,7 @@
 
 #include "util.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -436,6 +437,9 @@ static bool match(const entry *e, const tfilter *f)
 		if (nl < sl || memcmp(e->name->s + nl - sl, f->suffix, sl))
 			return false;
 	}
+	// имена канонически в нижнем регистре, подстрока ищется по всему имени
+	if (f->any && *f->any && !strstr(e->name->s, f->any))
+		return false;
 	return true;
 }
 
@@ -452,6 +456,8 @@ bool table_query(table *t, tsnap *s, const char *q, size_t qlen, const tfilter *
 		bool hit = nl == qlen && !memcmp(e->name->s, q, qlen);
 		if (!hit && f->subdomains && nl > qlen + 1)
 			hit = e->name->s[nl - qlen - 1] == '.' && !memcmp(e->name->s + nl - qlen, q, qlen);
+		if (!hit && f->any && *f->any)
+			hit = true;
 		if (hit)
 			snap_add(s, e);
 	}
@@ -573,6 +579,9 @@ bool table_load(table *t, const char *path, char *err, size_t errcap)
 			f[nf++] = tok;
 		if (nf != 8)
 			continue;
+		// снапшот мог быть писан руками: имя приводим к каноническому виду
+		for (char *p = f[0]; *p; p++)
+			*p = (char)tolower((unsigned char)*p);
 		char *slash = strchr(f[1], '/');
 		if (slash)
 			*slash = 0;

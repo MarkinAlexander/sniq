@@ -93,33 +93,41 @@ static int cmp_addr(const void *a, const void *b)
 	return addr_cmp(&(*(entry *const *)a)->addr, &(*(entry *const *)b)->addr);
 }
 
-static void fill_filter(const char *query, tfilter *f, char *suffix, size_t scap)
+static void fill_filter(const char *query, tfilter *f, char *suffix, size_t scap, char *anybuf, size_t acap)
 {
 	char v[16];
 	memset(f, 0, sizeof *f);
 	f->suffix = suffix;
+	f->any = anybuf;
 	*suffix = 0;
+	*anybuf = 0;
 	if (api_qget(query, "proto", v, sizeof v))
 		f->proto = parse_proto(v);
 	if (api_qget(query, "family", v, sizeof v))
 		f->family = !strcmp(v, "4") ? 4 : !strcmp(v, "6") ? 6 : 0;
 	if (api_qget(query, "name", suffix, scap))
 		lower(suffix);
+	// подстрока в любой части имени: регулярки движок не тянет, это осознанный потолок
+	if (api_qget(query, "any", anybuf, acap))
+		lower(anybuf);
 }
 
 static bool select_names(api *a, int fd, const char *query, int sort, tsnap *s, char *name, size_t cap, bool *sub)
 {
-	char v[16], suffix[HOST_MAX_LEN + 1];
+	char v[16], suffix[HOST_MAX_LEN + 1], anybuf[HOST_MAX_LEN + 1];
 	tfilter f;
 	*sub = false;
-	if (!api_qget(query, "name", name, cap) || !*name) {
-		api_respond_error(fd, 400, "name is required");
+	*name = 0;
+	if (api_qget(query, "name", name, cap) && *name)
+		lower(name);
+	fill_filter(query, &f, suffix, sizeof suffix, anybuf, sizeof anybuf);
+	// имя можно не звать, если отбирает подстрока
+	if (!*name && !(f.any && *f.any)) {
+		api_respond_error(fd, 400, "name or any is required");
 		return false;
 	}
-	lower(name);
 	if (api_qget(query, "sub", v, sizeof v))
 		*sub = !strcmp(v, "1") || !strcasecmp(v, "true");
-	fill_filter(query, &f, suffix, sizeof suffix);
 	f.subdomains = *sub;
 	if (!table_query(a->e->tbl, s, name, strlen(name), &f)) {
 		api_respond_error(fd, 503, "out of memory");
@@ -196,9 +204,9 @@ static void h_ips(api *a, int fd, const char *query)
 
 static void h_dump(api *a, int fd, const char *query)
 {
-	char suffix[HOST_MAX_LEN + 1], v[32];
+	char suffix[HOST_MAX_LEN + 1], anybuf[HOST_MAX_LEN + 1], v[32];
 	tfilter f;
-	fill_filter(query, &f, suffix, sizeof suffix);
+	fill_filter(query, &f, suffix, sizeof suffix, anybuf, sizeof anybuf);
 	uint64_t since = api_qget(query, "since", v, sizeof v) ? strtoull(v, NULL, 10) : 0;
 	uint32_t epoch = api_qget(query, "epoch", v, sizeof v) ? (uint32_t)strtoul(v, NULL, 10) : 0;
 	tsnap s;
@@ -233,14 +241,14 @@ static void h_dump(api *a, int fd, const char *query)
 
 static void h_reverse(api *a, int fd, const char *query)
 {
-	char ip[ADDR_STR_LEN], suffix[HOST_MAX_LEN + 1];
+	char ip[ADDR_STR_LEN], suffix[HOST_MAX_LEN + 1], anybuf[HOST_MAX_LEN + 1];
 	ipaddr addr;
 	if (!api_qget(query, "ip", ip, sizeof ip) || !addr_parse(&addr, ip)) {
 		api_respond_error(fd, 400, "ip is required");
 		return;
 	}
 	tfilter f;
-	fill_filter(query, &f, suffix, sizeof suffix);
+	fill_filter(query, &f, suffix, sizeof suffix, anybuf, sizeof anybuf);
 	tsnap s;
 	if (!table_reverse(a->e->tbl, &s, &addr, &f)) {
 		api_respond_error(fd, 503, "out of memory");
@@ -367,9 +375,9 @@ static void h_events(api *a, int fd, const char *query)
 {
 	static const char head[] = "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
 	table *t = a->e->tbl;
-	char suffix[HOST_MAX_LEN + 1];
+	char suffix[HOST_MAX_LEN + 1], anybuf[HOST_MAX_LEN + 1];
 	tfilter f;
-	fill_filter(query, &f, suffix, sizeof suffix);
+	fill_filter(query, &f, suffix, sizeof suffix, anybuf, sizeof anybuf);
 	if (!api_send_all(fd, head, sizeof head - 1))
 		return;
 	uint64_t seq = 0, next;
