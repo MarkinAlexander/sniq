@@ -94,4 +94,4 @@ make clean >/dev/null
 cd "$OUT"
 sha256sum "$NAME".tar.gz "$NAME"-linux-*.tar.gz > sha256sum.txt
 echo "release $VERSION ready in $OUT:"
-ls -la "$OUT"
+ls -la
