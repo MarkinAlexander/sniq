@@ -10,7 +10,7 @@
 set -e
 HOST=${SNIQ_VM_HOST:?set SNIQ_VM_HOST user@host}
 CMD=${1:-test}
-REMOTE=~/sniq/build-head
+REMOTE='~/sniq/build-head'
 
 case $CMD in
 test)

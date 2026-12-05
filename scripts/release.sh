@@ -49,12 +49,12 @@ for row in $ARCHS; do
 	target=$(echo "$row" | cut -d'|' -f2)
 	do_upx=$(echo "$row" | cut -d'|' -f3)
 	tc=$TC/$(toolchain "$arch")
-	cc=$tc/bin/$(toolchain "$arch")-gcc
-	[ -x "$cc" ] || { echo "$cc not found" >&2; exit 1; }
+	prefix=$tc/bin/$(toolchain "$arch")-
+	[ -x "${prefix}gcc" ] || { echo "${prefix}gcc not found" >&2; exit 1; }
 	echo "== $arch"
 	make clean >/dev/null
-	make -j$(nproc) CROSS="$(dirname "$cc")/" VERSION="$VERSION" >/dev/null
-	"$tc/bin/$(toolchain "$arch")-strip" build/sniq
+	make -j$(nproc) CROSS="$prefix" VERSION="$VERSION" >/dev/null
+	"${prefix}strip" build/sniq
 	if [ "$do_upx" = 1 ]; then
 		upx -q build/sniq >/dev/null
 	fi
