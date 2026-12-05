@@ -70,7 +70,7 @@ for row in $ARCHS; do
 	cp LICENSE THIRD_PARTY_NOTICES.md "$dir/"
 	cp -r LICENSES "$dir/LICENSES"
 	tar -C "$OUT/pkg" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" \
-		-czf "$OUT/$NAME-linux-$target.tar.gz" "$NAME"
+		-czf "$OUT/$NAME-$target.tar.gz" "$NAME"
 done
 
 # общий архив: все архитектуры и общие файлы
@@ -92,6 +92,6 @@ tar -C "$OUT/pkg" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$EPO
 rm -rf "$OUT/pkg"
 make clean >/dev/null
 cd "$OUT"
-sha256sum "$NAME".tar.gz "$NAME"-linux-*.tar.gz > sha256sum.txt
+sha256sum "$NAME".tar.gz "$NAME"-*.tar.gz > sha256sum.txt
 echo "release $VERSION ready in $OUT:"
 ls -la
