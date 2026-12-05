@@ -1,0 +1,35 @@
+#!/bin/sh
+# Entware на Keenetic: /opt/etc/init.d/S99sniq, конфиг /opt/etc/sniq/sniq.json
+BIN=/opt/bin/sniq
+CONF=/opt/etc/sniq/sniq.json
+PID=/opt/var/run/sniq.pid
+
+running() {
+	[ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null
+}
+
+start() {
+	running && return 0
+	[ -x "$BIN" ] || exit 1
+	"$BIN" -c "$CONF" -d -P "$PID"
+}
+
+stop() {
+	running || return 0
+	kill "$(cat "$PID")" 2>/dev/null
+	for i in 1 2 3 4 5; do
+		running || break
+		sleep 1
+	done
+	running && kill -9 "$(cat "$PID")" 2>/dev/null
+	rm -f "$PID"
+}
+
+case "$1" in
+	start) start ;;
+	stop) stop ;;
+	restart) stop; start ;;
+	reload) running && kill -HUP "$(cat "$PID")" ;;
+	status) running && echo running || echo stopped ;;
+	*) echo "Usage: $0 {start|stop|restart|reload|status}"; exit 1 ;;
+esac

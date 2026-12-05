@@ -1,0 +1,10 @@
+{
+  "listen": "127.0.0.1:8096",
+  "interfaces": [],
+  "own_traffic": true,
+  "skip_mark": "0x40000000/0x40000000",
+  "ports": { "tls": [443], "quic": [443], "http": [80] },
+  "table": { "max_names": 20000, "max_entries": 60000, "ttl": 86400, "refresh": 300 },
+  "state_file": "",
+  "capture_local_dst": false
+}
