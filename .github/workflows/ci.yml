@@ -51,8 +51,12 @@ jobs:
       - name: qemu smoke
         run: |
           case ${{ matrix.arch }} in
-          x86) sudo apt-get install -y qemu-user-static && qemu-i386-static build/sniq -V ;;
-          mipsel) sudo apt-get install -y qemu-user-static && qemu-mipsel-static build/sniq -V ;;
+          x86|mipsel)
+            sudo apt-get install -y qemu-user-binfmt
+            emu=$( [ "${{ matrix.arch }}" = x86 ] && echo qemu-i386 || echo qemu-mipsel )
+            q=$(command -v "$emu" || ls /usr/bin/"$emu"* | head -1 || ls /usr/lib/qemu/"$emu"* | head -1)
+            echo "emulator: $q"
+            "$q" build/sniq -V ;;
           *) build/sniq -V || true ;;
           esac
       - name: artifact
