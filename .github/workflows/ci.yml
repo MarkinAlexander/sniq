@@ -30,8 +30,12 @@ jobs:
         arch: [x86_64, i586, aarch64, armv6, mips64, mips64el, mipsel, mips, powerpc, riscv64]
     steps:
       - uses: actions/checkout@v4
-      - name: install upx
-        run: sudo apt-get update && sudo apt-get install -y upx-ucl
+      - name: upx from upstream
+        run: |
+          curl -fsSL --retry 3 -o /tmp/upx.tar.xz https://github.com/upx/upx/releases/download/v4.2.4/upx-4.2.4-amd64_linux.tar.xz
+          tar -xJf /tmp/upx.tar.xz -C /tmp
+          sudo cp /tmp/upx-4.2.4-amd64_linux/upx /usr/local/bin/upx
+          upx --version | head -1
       - name: toolchain
         run: scripts/ci-toolchain.sh ${{ matrix.arch }}
       - name: build
@@ -39,7 +43,10 @@ jobs:
           prefix=$(scripts/ci-toolchain.sh ${{ matrix.arch }})
           make -j$(nproc) CROSS="$prefix" VERSION="ci-${GITHUB_SHA::7}" LDFLAGS=-static
           "${prefix}strip" build/sniq
-          upx -q build/sniq
+          case ${{ matrix.arch }} in
+          mips64|mips64el|riscv64) echo "no upx for this arch" ;;
+          *) upx -q build/sniq ;;
+          esac
           file build/sniq
       - name: qemu smoke
         run: |
@@ -60,8 +67,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: install upx
-        run: sudo apt-get update && sudo apt-get install -y upx-ucl xz-utils
+      - name: upx from upstream
+        run: |
+          curl -fsSL --retry 3 -o /tmp/upx.tar.xz https://github.com/upx/upx/releases/download/v4.2.4/upx-4.2.4-amd64_linux.tar.xz
+          tar -xJf /tmp/upx.tar.xz -C /tmp
+          sudo cp /tmp/upx-4.2.4-amd64_linux/upx /usr/local/bin/upx
+          upx --version | head -1
       - name: toolchains
         run: scripts/ci-toolchain.sh all
       - name: release archives
