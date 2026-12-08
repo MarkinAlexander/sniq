@@ -1,0 +1,74 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: make -j$(nproc)
+      - name: unit tests
+        run: make test
+      - name: sanitizers
+        run: make sanitize
+
+  cross:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, i586, aarch64, armv6, mips64, mips64el, mipsel, mips, powerpc, riscv64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: install upx
+        run: sudo apt-get update && sudo apt-get install -y upx-ucl
+      - name: toolchain
+        run: scripts/ci-toolchain.sh ${{ matrix.arch }}
+      - name: build
+        run: |
+          prefix=$(scripts/ci-toolchain.sh ${{ matrix.arch }})
+          make -j$(nproc) CROSS="$prefix" VERSION="ci-${GITHUB_SHA::7}" LDFLAGS=-static
+          "${prefix}strip" build/sniq
+          upx -q build/sniq
+          file build/sniq
+      - name: qemu smoke
+        run: |
+          case ${{ matrix.arch }} in
+          x86) sudo apt-get install -y qemu-user-static && qemu-i386-static build/sniq -V ;;
+          mipsel) sudo apt-get install -y qemu-user-static && qemu-mipsel-static build/sniq -V ;;
+          *) build/sniq -V || true ;;
+          esac
+      - name: artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sniq-${{ matrix.arch }}
+          path: build/sniq
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, cross]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install upx
+        run: sudo apt-get update && sudo apt-get install -y upx-ucl xz-utils
+      - name: toolchains
+        run: scripts/ci-toolchain.sh all
+      - name: release archives
+        run: scripts/release.sh "${GITHUB_REF_NAME#v}"
+      - name: publish
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/*.tar.gz
+            release/sha256sum.txt
