@@ -52,11 +52,10 @@ jobs:
         run: |
           case ${{ matrix.arch }} in
           x86|mipsel)
-            sudo apt-get install -y qemu-user-binfmt
-            emu=$( [ "${{ matrix.arch }}" = x86 ] && echo qemu-i386 || echo qemu-mipsel )
-            q=$(command -v "$emu" || ls /usr/bin/"$emu"* | head -1 || ls /usr/lib/qemu/"$emu"* | head -1)
-            echo "emulator: $q"
-            "$q" build/sniq -V ;;
+            emu=$( [ "${{ matrix.arch }}" = x86 ] && echo i386 || echo mipsel )
+            curl -fsSL --retry 3 -o /tmp/qemu.tgz "https://github.com/multiarch/qemu-user-static/releases/download/v7.2.0-1/qemu-${emu}-static.tar.gz"
+            tar -xzf /tmp/qemu.tgz -C /tmp
+            /tmp/qemu-${emu}-static build/sniq -V ;;
           *) build/sniq -V || true ;;
           esac
       - name: artifact
